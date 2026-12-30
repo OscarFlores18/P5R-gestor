@@ -1,0 +1,7 @@
+<resources>
+    <color name="ink">#12131F</color>
+    <style name="Theme.Urraca" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ink</item>
+        <item name="android:colorAccent">#FFB81C</item>
+    </style>
+</resources>
