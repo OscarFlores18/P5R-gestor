@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "P5R Gestor",
-  description: "Gestor personal inspirado en el menú de Persona, basado en el proyecto P3R de Tito4846.",
+  title: "Tareas3R",
+  description: "Gestor personal estilo Persona 3, basado en el proyecto P3R de Tito4846.",
 };
 
 export default function RootLayout({

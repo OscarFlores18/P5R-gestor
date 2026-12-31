@@ -14,18 +14,10 @@ let timer: ReturnType<typeof setTimeout> | undefined, loading: Promise<void> | u
 const listeners = new Set<() => void>();
 const put = (next: typeof state) => { state = next; listeners.forEach(l => l()); };
 
-export const loadMoney = (now = false) => (loading ??= (async () => {
+export const loadMoney = (_now = false) => (loading ??= (async () => {
   clearTimeout(timer);
-  put({ ...state, busy: true });
-  try {
-    const r = await fetch(`/api/dinero${now ? "?ahora" : ""}`, { cache: "no-store" });
-    if (!r.ok) throw new Error();
-    put({ ...await r.json() as Money, busy: false });
-  } catch {
-    put({ ...state, state: "error", error: "El servidor del portafolio no contesta.", busy: false });
-  }
+  put({ state: "sin clave", busy: false });
   loading = undefined;
-  if (state.state !== "sin clave") timer = setTimeout(loadMoney, state.state === "preparando" ? SOON : EVERY);
 })());
 
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };

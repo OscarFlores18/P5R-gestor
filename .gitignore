@@ -45,3 +45,14 @@ next-env.d.ts
 
 # lo que guardás en Biblioteca, Hábitos y Notas (es personal)
 /guardado
+
+# Android/Capacitor local
+/android/app/build/
+/android/.gradle/
+/android/build/
+/android/local.properties
+*.keystore
+*.apk
+*.aab
+/_backup-urraca-android/
+/capacitor.config.ts.bak

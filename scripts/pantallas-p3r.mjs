@@ -36,7 +36,9 @@ const agua = nombre => {
   const dir = path.join(base, `Camp/${nombre === "Top" ? "Root" : nombre}/Uim`);
   const chunks = [];
   for (const capa of ["a", "b"]) for (let f = 0; f < 30; f++) {
-    const u = json(path.join(dir, `UIM_UI_Camp_${nombre}_WaterLight_${capa}_${String(f).padStart(2, "0")}.json`)).Properties.UimData;
+    const file = path.join(dir, `UIM_UI_Camp_${nombre}_WaterLight_${capa}_${String(f).padStart(2, "0")}.json`);
+    if (!fs.existsSync(file)) { console.warn("falta", file); return null; }
+    const u = json(file).Properties.UimData;
     const pos = Int16Array.from(u.p2DGeomVertex.flatMap(p => [p.x, p.y]), v => Math.max(-32768, Math.min(32767, Math.round(v * 10))));
     const idx = Uint16Array.from(u.Indices);
     chunks.push(Buffer.from(Uint32Array.of(u.p2DGeomVertex.length, idx.length).buffer), Buffer.from(pos.buffer), Buffer.from(idx.buffer), Buffer.alloc(idx.length % 2 ? 2 : 0));
@@ -86,7 +88,9 @@ for (const [id, p] of Object.entries(PANTALLAS)) {
     }
   }
 
-  fs.writeFileSync(path.join(dir, "agua.bin"), agua(p.agua));
+  const bin = agua(p.agua);
+  if (bin) fs.writeFileSync(path.join(dir, "agua.bin"), bin);
+  else console.warn("sin agua.bin");
   const datos = {
     cuadrosPorSegundo: 30,   // estimado: el juego solo guarda cuadros
     colores: p.colores,
