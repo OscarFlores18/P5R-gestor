@@ -7,7 +7,7 @@ import Hero from "./Hero";
 import type { HeroScene } from "./heroEngine";
 import { Shards } from "./camp";
 import { FPS, WaterLight } from "./p3r";
-import { MENU_FONT, useStageScale } from "./shared";
+import { MENU_FONT, useIsMobile, useStageScale } from "./shared";
 
 const SCENE: HeroScene = {
   intro: "CampTopStart", loop: "CampTopLoop",
@@ -138,18 +138,41 @@ export function Room() {
 // ── BACKDROP ──────────────────────────────────────────────────────────────────
 
 export default function MenuBackdrop({ onOpen }: { onOpen: () => void }) {
+  const mobile = useIsMobile();
   const scale = useStageScale();
   const [ready, setReady] = useState(false);   // the protagonist starts falling
   const [splash, setSplash] = useState(true);
+
+  useEffect(() => {
+    if (!mobile) return;
+    // En celular no cargamos la escena 3D del h?roe: abrimos directo.
+    const t = setTimeout(() => { setReady(true); onOpen(); }, 120);
+    return () => clearTimeout(t);
+  }, [mobile, onOpen]);
 
   return (
     <div className="absolute inset-0 overflow-clip" style={{ background: WATER }}>
       <Room />
       <WaterLight src="/p3r/pantallas/comun/agua.bin" style={{ inset: 0 }} />
-      <Hero scene={SCENE} onReady={() => { setReady(true); onOpen(); }} />
-      <div style={{ position: "absolute", left: "50%", top: "50%", width: 1920, height: 1080, transform: `translate(-50%, -50%) scale(${scale})`, pointerEvents: "none" }}>
-        <Shards />
-      </div>
+
+      {mobile ? (
+        <>
+          <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(4,10,50,0.18) 0%, rgba(4,10,50,0.05) 35%, rgba(4,10,50,0.28) 100%)" }} />
+          <div style={{ position: "absolute", left: -30, top: "max(10px, env(safe-area-inset-top))", fontFamily: MENU_FONT, fontWeight: 900, fontStyle: "italic", fontSize: 120, lineHeight: 0.85, color: "rgba(255,255,255,0.16)", transform: "rotate(90deg) translateY(-100%)", transformOrigin: "top left", pointerEvents: "none", userSelect: "none" }}>
+            01 MAIN
+          </div>
+          <div style={{ position: "absolute", right: -20, bottom: -10, width: 220, height: 420, background: "linear-gradient(180deg, rgba(106,240,250,0.0), rgba(106,240,250,0.18))", transform: "skewX(-12deg)", pointerEvents: "none" }} />
+          <div style={{ position: "absolute", right: 24, bottom: 90, width: 120, height: 260, border: "2px solid rgba(255,255,255,0.18)", transform: "skewX(-12deg)", pointerEvents: "none" }} />
+        </>
+      ) : (
+        <>
+          <Hero scene={SCENE} onReady={() => { setReady(true); onOpen(); }} />
+          <div style={{ position: "absolute", left: "50%", top: "50%", width: 1920, height: 1080, transform: `translate(-50%, -50%) scale(${scale})`, pointerEvents: "none" }}>
+            <Shards />
+          </div>
+        </>
+      )}
+
       {splash && <Splash go={ready} onEnd={() => setSplash(false)} />}
     </div>
   );

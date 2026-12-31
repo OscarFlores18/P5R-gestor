@@ -6,7 +6,7 @@ import { settings } from "./almacen";
 import { useMoney, walletText } from "./dinero";
 import { Guide } from "./camp";
 import { F, frames } from "./p3r";
-import { MENU_FONT, useStageScale } from "./shared";
+import { MENU_FONT, useIsMobile, useStageScale } from "./shared";
 
 export interface MenuItem {
   label: string;
@@ -21,8 +21,6 @@ export interface MenuItem {
 type Tri = [number, number, number, number, number, number];
 
 // DT_UILayout_CampRoot (angle, scale, x) + DT_UITriangularCursor_CampRoot (white / red).
-// The game has nine entries; the seven here take these places, with the gaps closed (y).
-// `back`: darker, and behind its neighbours.
 const SLOTS = {
   skill:    { x: 0,  y: 0,   angle: -28, scale: 0.65, white: [204, -135, 173, -12, -109, 69], red: [213, -137, 178, -13, -131, 69] },
   item:     { x: 42, y: 78,  angle: -15, scale: 0.6,  white: [189, -105, 123, 40, -166, 49],  red: [217, -106, 135, 37, -212, 58], back: true },
@@ -68,26 +66,77 @@ const mask = (src: string): React.CSSProperties => {
   return { mask: m, WebkitMask: m, background: "#000" };
 };
 
-function Wallet() {
+function Wallet({ mobile = false }: { mobile?: boolean }) {
   const { amount: text, label } = walletText(useMoney());
   const digits = /^[\d,]+$/.test(text);
   return (
     <motion.div
       initial={{ opacity: 0, x: -40 }} animate={{ opacity: 1, x: 0 }} transition={frames(10, 8)}
-      style={{ position: "absolute", left: 168, top: 56, minWidth: 256, height: 100, background: "#fff", border: "2px solid #1c1c1c", padding: "16px 20px 0 15px", pointerEvents: "none" }}
+      style={{ position: mobile ? "relative" : "absolute", left: mobile ? undefined : 168, top: mobile ? undefined : 56, minWidth: mobile ? 0 : 256, width: mobile ? "fit-content" : undefined, height: mobile ? "auto" : 100, background: "#fff", border: "2px solid #1c1c1c", padding: mobile ? "10px 14px 8px 12px" : "16px 20px 0 15px", pointerEvents: "none" }}
     >
-      <div style={{ display: "flex", alignItems: "center", height: 36 }}>
-        <div style={{ ...mask("yen"), width: 30, height: 34, marginRight: 4, flexShrink: 0 }} />
+      <div style={{ display: "flex", alignItems: "center", height: mobile ? 30 : 36 }}>
+        <div style={{ ...mask("yen"), width: mobile ? 24 : 30, height: mobile ? 28 : 34, marginRight: 4, flexShrink: 0 }} />
         {digits
           ? [...text].map((c, i) => (
-              <div key={i} style={{ position: "relative", width: c === "," ? 8 : c === "1" ? 15 : 18.6, height: 40, flexShrink: 0 }}>
-                <div style={{ ...mask(c === "," ? "coma" : `n${c}`), position: "absolute", left: "50%", top: 0, width: 35.4, height: 40, marginLeft: -17.7 }} />
+              <div key={i} style={{ position: "relative", width: c === "," ? 8 : c === "1" ? (mobile ? 13 : 15) : (mobile ? 16 : 18.6), height: mobile ? 32 : 40, flexShrink: 0 }}>
+                <div style={{ ...mask(c === "," ? "coma" : `n${c}`), position: "absolute", left: "50%", top: 0, width: mobile ? 28 : 35.4, height: mobile ? 32 : 40, marginLeft: mobile ? -14 : -17.7 }} />
               </div>
             ))
-          : <span style={{ fontFamily: MENU_FONT, fontSize: 32 }}>{text}</span>}
+          : <span style={{ fontFamily: MENU_FONT, fontSize: mobile ? 24 : 32 }}>{text}</span>}
       </div>
-      <div style={{ marginTop: 5, fontFamily: MENU_FONT, fontStyle: "italic", fontWeight: 800, fontSize: 16.5, lineHeight: "20px", letterSpacing: -0.4, color: "#000", whiteSpace: "nowrap" }}>{label}</div>
+      <div style={{ marginTop: 4, fontFamily: MENU_FONT, fontStyle: "italic", fontWeight: 800, fontSize: mobile ? 13 : 16.5, lineHeight: "18px", letterSpacing: -0.4, color: "#000", whiteSpace: "nowrap" }}>{label}</div>
     </motion.div>
+  );
+}
+
+function MobileMenu({ items, active, onPick }: { items: MenuItem[]; active: number; onPick: (i: number) => void }) {
+  const { wallet } = settings.use().data;
+  return (
+    <div style={{ position: "absolute", inset: 0, zIndex: 20, display: "flex", flexDirection: "column", padding: "max(16px, env(safe-area-inset-top)) 18px max(16px, env(safe-area-inset-bottom)) 18px", pointerEvents: "none" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
+        <div>
+          <div style={{ fontFamily: MENU_FONT, fontWeight: 900, fontStyle: "italic", fontSize: 18, color: "#6af0fa", letterSpacing: 2 }}>TAREAS3R</div>
+          <div style={{ fontFamily: MENU_FONT, fontWeight: 900, fontStyle: "italic", fontSize: 54, lineHeight: 0.9, color: "#fff", WebkitTextStroke: "2px #10135a", paintOrder: "stroke fill", transform: "skewX(-8deg)" }}>MAIN</div>
+        </div>
+        {wallet && <div style={{ marginTop: 6, pointerEvents: "none" }}><Wallet mobile /></div>}
+      </div>
+
+      <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", gap: 10, padding: "18px 0" }}>
+        {items.map((item, i) => {
+          const on = i === active;
+          return (
+            <motion.button
+              key={item.screen}
+              initial={{ opacity: 0, x: -30 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: i * 0.04, duration: 0.25 }}
+              onClick={() => onPick(i)}
+              style={{
+                pointerEvents: "all",
+                border: "none",
+                background: on ? "rgba(255,255,255,0.96)" : "rgba(10,20,70,0.42)",
+                color: on ? "#10135a" : FRONT,
+                padding: "14px 18px",
+                transform: `skewX(-10deg) translateX(${on ? 10 : 0}px)`,
+                boxShadow: on ? `8px 8px 0 ${PINK}` : "0 0 0 1px rgba(106,240,250,0.25)",
+                textAlign: "left",
+                cursor: "pointer",
+              }}
+            >
+              <div style={{ transform: "skewX(10deg)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+                <span style={{ fontFamily: MENU_FONT, fontWeight: 900, fontStyle: "italic", fontSize: on ? 34 : 28, letterSpacing: -0.5, lineHeight: 1 }}>{item.label}</span>
+                {on && <span style={{ fontFamily: MENU_FONT, fontWeight: 800, fontSize: 13, color: "#2cb9f6" }}>ABRIR</span>}
+              </div>
+            </motion.button>
+          );
+        })}
+      </div>
+
+      <div style={{ background: "rgba(0,0,0,0.35)", borderLeft: `4px solid ${PINK}`, padding: "12px 14px", pointerEvents: "none" }}>
+        <div style={{ fontFamily: MENU_FONT, fontWeight: 800, fontStyle: "italic", fontSize: 20, color: "#fff" }}>{items[active].help}</div>
+        <div style={{ fontFamily: MENU_FONT, fontWeight: 700, fontSize: 13, color: "rgba(255,255,255,0.7)", marginTop: 4 }}>Tocá una opción para abrirla</div>
+      </div>
+    </div>
   );
 }
 
@@ -100,6 +149,7 @@ export default function MainMenu({ items, active, animKey, onHover, onPick }: {
   onHover: (i: number) => void;
   onPick: (i: number) => void;
 }) {
+  const mobile = useIsMobile();
   const scale = useStageScale();
   const { wallet } = settings.use().data;
   // Until the selection moves, the cursor plays its opening; afterwards, the bounce
@@ -111,6 +161,8 @@ export default function MainMenu({ items, active, animKey, onHover, onPick }: {
     const t = setTimeout(() => setEntered(true), (ITEM_FRAMES + items.length * ITEM_INTERVAL) * F * 1000);
     return () => clearTimeout(t);
   }, [items.length]);
+
+  if (mobile) return <MobileMenu items={items} active={active} onPick={onPick} />;
 
   const slot: { x: number; y: number; white: Tri | number[]; red: Tri | number[] } = SLOTS[items[active].slot];
   const natural = items[active].width * FONT_SIZE;

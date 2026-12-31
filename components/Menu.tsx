@@ -12,7 +12,7 @@ import { loadHero } from "./heroEngine";
 import { habits, library, notes, profile, projects, settings } from "./almacen";
 import { loadMoney } from "./dinero";
 import { loadTracks, startMusic } from "./musica";
-import { SFX, playSfx } from "./shared";
+import { SFX, playSfx, useIsMobile } from "./shared";
 import type { Profile } from "@/data/registro";
 import { loadWater } from "./p3r";
 import { loadVelvet } from "./Velvet";
@@ -47,6 +47,7 @@ const nextFrame = () => new Promise(done => requestAnimationFrame(done));
 
 export default function Menu() {
 
+  const mobile = useIsMobile();
   const [showMenu, setShowMenu]           = useState(false);
   const [active, setActive]               = useState(0);
   const [animKey, setAnimKey]             = useState(0);
@@ -142,7 +143,7 @@ export default function Menu() {
   }, []);
 
   return (
-    <main ref={main} className="relative w-screen h-screen overflow-hidden" style={{ background: "#060a16" }}>
+    <main ref={main} className="relative overflow-hidden" style={{ width: "100vw", height: "100dvh", background: "#060a16", touchAction: "manipulation" }}>
 
       {currentScreen === "menu" && <MenuBackdrop onOpen={menuOpened} />}
 
@@ -168,6 +169,19 @@ export default function Menu() {
       {currentScreen === "system"    && <System onOpen={page => transitionTo(page === "teclas" ? "controls" : "settings")} />}
       {currentScreen === "settings"  && <Settings onName={() => transitionTo("contract")} />}
       {currentScreen === "controls"  && <Settings start="teclas" />}
+
+      {/* TOUCH BACK (m?vil) */}
+      {mobile && currentScreen !== "menu" && !change && !(first && currentScreen === "contract") && (
+        <button
+          onClick={() => transitionTo(PARENTS[currentScreen] ?? "menu")}
+          style={{ position: "absolute", left: "max(12px, env(safe-area-inset-left))", top: "max(12px, env(safe-area-inset-top))", zIndex: 60,
+            background: "rgba(8,5,67,0.78)", color: "#fff", border: "2px solid rgba(106,240,250,0.8)",
+            fontFamily: "'Inter Tight', Montserrat, sans-serif", fontWeight: 800, fontSize: 16, padding: "12px 16px",
+            borderRadius: 10, backdropFilter: "blur(6px)", touchAction: "manipulation" }}
+        >
+          ? Volver
+        </button>
+      )}
 
       {/* TRANSITION */}
       {change && <Transition key={change.to} variant={change.variant} onCovered={swap} onEnd={() => setChange(null)} />}

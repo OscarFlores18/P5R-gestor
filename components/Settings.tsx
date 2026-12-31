@@ -13,9 +13,9 @@ import { Camp, Cursor, Guide, LIST_IN, Par, Piece, Txt, heading, poly } from "./
 import { frames } from "./p3r";
 import Playlist, { AQUA, LIST_X, NAVY, RED } from "./Playlist";
 import { Sheet, Unsaved, useKeys } from "./registro";
-import { FONT, SFX, playSfx } from "./shared";
+import { FONT, SFX, playSfx, useIsMobile } from "./shared";
 import { gmailKey } from "@/lib/gmail";
-import { openLink } from "@/data/portfolio";
+import { composeGmail, openLink } from "@/data/portfolio";
 
 const ROW_Y = (i: number) => 236 + i * 78;
 
@@ -201,7 +201,101 @@ const QUESTION: Record<Page, string> = {
   inicio: "¿Qué querés cambiar?", musica: "¿Qué querés escuchar?", sonido: "¿Cómo querés cambiarlo?", pantalla: "¿Cómo querés cambiarlo?", conexiones: "¿Qué querés conectar?", teclas: "Controles",
 };
 
-export default function Settings({ start = "inicio", onName }: { start?: Page; onName?: () => void }) {
+
+
+function RowCard({ title, help, children }: { title: string; help?: string; children: React.ReactNode }) {
+  return (
+    <div style={{ background: "rgba(8,16,60,0.72)", border: "1px solid rgba(114,255,255,0.22)", borderRadius: 16, padding: 14, marginBottom: 12 }}>
+      <div style={{ fontFamily: FONT, fontWeight: 800, fontSize: 22, color: "#fff" }}>{title}</div>
+      {help && <div style={{ fontFamily: FONT, fontSize: 15, color: "rgba(255,255,255,0.72)", marginTop: 4, lineHeight: 1.25 }}>{help}</div>}
+      <div style={{ marginTop: 10 }}>{children}</div>
+    </div>
+  );
+}
+function BigBtn({ label, onClick, tone = "cyan" }: { label: string; onClick: () => void; tone?: "cyan" | "pink" | "dark" }) {
+  const bg = tone === "pink" ? "#f772f7" : tone === "dark" ? "rgba(255,255,255,0.08)" : "#72ffff";
+  const fg = tone === "dark" ? "#fff" : "#080543";
+  return <button onClick={onClick} style={{ background: bg, color: fg, border: "none", borderRadius: 12, padding: "12px 14px", fontFamily: FONT, fontWeight: 800, fontSize: 18, cursor: "pointer", minHeight: 48 }}>{label}</button>;
+}
+function MobileSettings({ start = "inicio", onName }: { start?: Page; onName?: () => void }) {
+  const { data: s, status } = settings.use();
+  const full = useFull();
+  const [tab, setTab] = useState<Page>(start === "teclas" ? "teclas" : "inicio");
+  const set = (patch: Partial<Config>) => settings.update(v => ({ ...v, ...patch }));
+  const tabs: [Page, string][] = [["inicio", "General"], ["musica", "Música"], ["sonido", "Sonido"], ["pantalla", "Pantalla"], ["conexiones", "Conexiones"], ["teclas", "Controles"]];
+  const gmail = s.gmailEmail.trim();
+  const mpAmount = s.mpAmount.trim();
+  return (
+    <div style={{ position: "absolute", inset: 0, overflowY: "auto", WebkitOverflowScrolling: "touch", background: "linear-gradient(180deg,#0b2f8f 0%, #081a5a 45%, #02031f 100%)", color: "#fff", padding: "max(64px, calc(env(safe-area-inset-top) + 56px)) 16px max(24px, env(safe-area-inset-bottom)) 16px" }}>
+      <div style={{ maxWidth: 760, margin: "0 auto" }}>
+        <div style={{ fontFamily: FONT, fontWeight: 900, fontStyle: "italic", fontSize: 44, color: "#fff", marginBottom: 6 }}>AJUSTES</div>
+        <div style={{ fontFamily: FONT, fontSize: 16, color: "rgba(255,255,255,0.72)", marginBottom: 14 }}>Configurá la app para usarla cómoda en el celu.</div>
+        <div style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 8, marginBottom: 10 }}>
+          {tabs.map(([id, label]) => (
+            <button key={id} onClick={() => { setTab(id); playSfx(SFX.move); }} style={{ flex: "0 0 auto", border: "none", borderRadius: 999, padding: "10px 14px", fontFamily: FONT, fontWeight: 800, fontSize: 16, background: tab === id ? "#72ffff" : "rgba(255,255,255,0.1)", color: tab === id ? "#080543" : "#fff" }}>{label}</button>
+          ))}
+        </div>
+        {tab === "inicio" && (<>
+          <RowCard title="Tu nombre" help="Cómo aparece tu perfil en la app."><div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}><BigBtn label="Cambiar nombre" onClick={() => { playSfx(SFX.select); onName?.(); }} /></div></RowCard>
+          <RowCard title="Conexiones rápidas" help="Dejá listo tu correo y Mercado Pago para abrirlos desde la app."><div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <BigBtn label="Configurar conexiones" onClick={() => setTab("conexiones")} />
+            <BigBtn label="Abrir Gmail" tone="dark" onClick={() => openLink("https://mail.google.com/mail/u/0/#inbox")} />
+            <BigBtn label="Abrir Mercado Pago" tone="dark" onClick={() => openLink("https://www.mercadopago.com.ar/home")} />
+          </div></RowCard>
+          <RowCard title="Restablecer ajustes" help="Vuelve opciones a valores iniciales. No borra tus datos guardados."><BigBtn label="Restablecer" tone="pink" onClick={() => { settings.update(v => ({ ...DEFAULTS, names: v.names, gmailEmail: v.gmailEmail, mpAlias: v.mpAlias, mpAmount: v.mpAmount })); playSfx(SFX.select); }} /></RowCard>
+          <Unsaved status={status} />
+        </>)}
+        {tab === "sonido" && (<>
+          <RowCard title="Música de fondo" help={`Volumen: ${s.music}/10`}><input type="range" min={0} max={10} value={s.music} onChange={e => set({ music: Number(e.target.value) })} style={{ width: "100%" }} /></RowCard>
+          <RowCard title="Efectos" help={`Volumen: ${s.sfx}/10`}><input type="range" min={0} max={10} value={s.sfx} onChange={e => set({ sfx: Number(e.target.value) })} style={{ width: "100%" }} /></RowCard>
+          <RowCard title="Orden de canciones" help="Cómo sigue la música."><div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{([["azar","Al azar"],["orden","En orden"],["uno","Repetir una"]] as const).map(([id,label]) => (<BigBtn key={id} label={label} tone={s.mode===id?"cyan":"dark"} onClick={() => set({ mode: id })} />))}</div></RowCard>
+          <RowCard title="Al cambiar de app/pestaña" help="Elegí si la música se pausa cuando salís."><BigBtn label={s.hush ? "Se calla" : "Sigue sonando"} tone={s.hush?"cyan":"dark"} onClick={() => set({ hush: !s.hush })} /></RowCard>
+        </>)}
+        {tab === "pantalla" && (<>
+          <RowCard title="Pantalla completa" help="Útil en navegador. En Android ya se ve a pantalla completa."><BigBtn label={full ? "Salir de pantalla completa" : "Activar pantalla completa"} onClick={() => { toggleFull(); }} /></RowCard>
+          <RowCard title="Transiciones rápidas" help="Hace más rápido el cambio entre pantallas."><BigBtn label={s.fast ? "Activadas" : "Desactivadas"} tone={s.fast?"cyan":"dark"} onClick={() => set({ fast: !s.fast })} /></RowCard>
+          <RowCard title="Efectos visuales" help="Si tu celu va justo, podés apagar efectos."><div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <BigBtn label={s.water ? "Agua: ON" : "Agua: OFF"} tone={s.water?"cyan":"dark"} onClick={() => set({ water: !s.water })} />
+            <BigBtn label={s.shards ? "Cristales: ON" : "Cristales: OFF"} tone={s.shards?"cyan":"dark"} onClick={() => set({ shards: !s.shards })} />
+            <BigBtn label={s.wallet ? "Dinero: ON" : "Dinero: OFF"} tone={s.wallet?"cyan":"dark"} onClick={() => set({ wallet: !s.wallet })} />
+          </div></RowCard>
+        </>)}
+        {tab === "musica" && (<RowCard title="Música" help="La lista completa se maneja mejor en escritorio. Ajustá volumen y orden desde Sonido."><div style={{ fontFamily: FONT, fontSize: 16, color: "rgba(255,255,255,0.8)", lineHeight: 1.4 }}>Tip: en escritorio podés elegir canciones una por una.</div></RowCard>)}
+        {tab === "conexiones" && (<>
+          <RowCard title="Gmail" help="Guardá tu correo y abrí Gmail desde la app. La sincronización automática real requiere configurar Google OAuth (modo avanzado).">
+            <label style={{ display: "block", fontFamily: FONT, fontSize: 14, color: "#72ffff", marginBottom: 6 }}>Tu correo</label>
+            <input value={s.gmailEmail} onChange={e => set({ gmailEmail: e.target.value })} placeholder="tunombre@gmail.com" inputMode="email" style={{ width: "100%", padding: "14px 12px", borderRadius: 12, border: "1px solid rgba(255,255,255,0.2)", background: "rgba(255,255,255,0.08)", color: "#fff", fontSize: 18, fontFamily: FONT, marginBottom: 10 }} />
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <BigBtn label="Abrir Gmail" onClick={() => openLink("https://mail.google.com/mail/u/0/#inbox")} />
+              <BigBtn label="Redactar" tone="dark" onClick={() => composeGmail(gmail)} />
+            </div>
+            <div style={{ marginTop: 10, fontFamily: FONT, fontSize: 14, color: "rgba(255,255,255,0.68)", lineHeight: 1.35 }}>Estado API Gmail: {gmailKey === "bien" ? "configurada (avanzado)" : gmailKey === "mal" ? "clave inválida" : "sin configurar (no necesario para abrir Gmail)"}.</div>
+          </RowCard>
+          <RowCard title="Mercado Pago" help="Guardá tu alias/monto para tenerlo a mano en el menú. La consulta automática real necesita acceso API (modo avanzado).">
+            <label style={{ display: "block", fontFamily: FONT, fontSize: 14, color: "#72ffff", marginBottom: 6 }}>Alias / CVU / nota</label>
+            <input value={s.mpAlias} onChange={e => set({ mpAlias: e.target.value })} placeholder="tu.alias.mp" style={{ width: "100%", padding: "14px 12px", borderRadius: 12, border: "1px solid rgba(255,255,255,0.2)", background: "rgba(255,255,255,0.08)", color: "#fff", fontSize: 18, fontFamily: FONT, marginBottom: 10 }} />
+            <label style={{ display: "block", fontFamily: FONT, fontSize: 14, color: "#72ffff", marginBottom: 6 }}>Saldo manual (se muestra en el menú)</label>
+            <input value={s.mpAmount} onChange={e => set({ mpAmount: e.target.value })} onBlur={() => loadMoney()} placeholder="Ej: 73797" inputMode="numeric" style={{ width: "100%", padding: "14px 12px", borderRadius: 12, border: "1px solid rgba(255,255,255,0.2)", background: "rgba(255,255,255,0.08)", color: "#fff", fontSize: 18, fontFamily: FONT, marginBottom: 10 }} />
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <BigBtn label="Abrir Mercado Pago" onClick={() => openLink("https://www.mercadopago.com.ar/home")} />
+              <BigBtn label="Guardar saldo" tone="dark" onClick={() => { loadMoney(); playSfx(SFX.select); }} />
+            </div>
+            {mpAmount && <div style={{ marginTop: 10, fontFamily: FONT, fontSize: 14, color: "rgba(255,255,255,0.72)" }}>Saldo guardado: ${mpAmount}</div>}
+          </RowCard>
+          <RowCard title="Nota importante" help="En esta versión APK (sin servidor) las conexiones funcionan como accesos rápidos y configuración local. Para sincronización automática real de Gmail/MP haría falta un backend con OAuth/token seguro."><div /></RowCard>
+        </>)}
+        {tab === "teclas" && (<RowCard title="Controles táctiles" help="En celular usá los botones de la pantalla."><div style={{ display: "grid", gap: 10 }}>{[["Menú principal","Tocá una opción para abrirla."],["Volver","Usá el botón «Volver» arriba a la izquierda."],["Listas y tarjetas","Tocá para abrir o seleccionar."],["Formularios","Completá y tocá Guardar."]].map(([a,b]) => (<div key={a} style={{ background: "rgba(255,255,255,0.06)", borderRadius: 12, padding: 12 }}><div style={{ fontFamily: FONT, fontWeight: 800, fontSize: 18, color: "#72ffff" }}>{a}</div><div style={{ fontFamily: FONT, fontSize: 16, color: "#fff", marginTop: 4 }}>{b}</div></div>))}</div></RowCard>)}
+      </div>
+    </div>
+  );
+}
+export default function Settings(props: { start?: Page; onName?: () => void }) {
+  const mobile = useIsMobile();
+  if (mobile) return <MobileSettings {...props} />;
+  return <DesktopSettings {...props} />;
+}
+
+function DesktopSettings({ start = "inicio", onName }: { start?: Page; onName?: () => void }) {
   const { data: s, status } = settings.use();
   const full = useFull(), money = useMoney();
   const [page, setPage]   = useState<Page>(start);

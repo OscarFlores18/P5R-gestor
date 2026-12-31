@@ -30,13 +30,19 @@ export function Camp({ water, colors, hero, shards = true, children }: {
   children: React.ReactNode;
 }) {
   const scale = useStageScale();
+  const mobile = typeof window !== "undefined" && (window.innerWidth < 900 || window.innerHeight > window.innerWidth);
   return (
     <div className="absolute inset-0 overflow-clip" style={{ background: `linear-gradient(${colors[0]}, ${colors[1]} 32%, ${colors[2]})` }}>
       <WaterLight src={`/p3r/pantallas/${water}/agua.bin`} style={{ inset: 0 }} />
-      <Hero scene={hero} />
+      {!mobile && <Hero scene={hero} />}
       <div style={{
-        position: "absolute", left: "50%", top: "50%", width: 1920, height: 1080,
-        transform: `translate(-50%, -50%) scale(${scale})`,
+        position: "absolute",
+        left: mobile ? 0 : "50%",
+        top: mobile ? "50%" : "50%",
+        width: 1920,
+        height: 1080,
+        transform: mobile ? `translate(0, -50%) scale(${scale})` : `translate(-50%, -50%) scale(${scale})`,
+        transformOrigin: mobile ? "left center" : "center center",
       }}>
         {shards && <Shards />}
         {children}

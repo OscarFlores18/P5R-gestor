@@ -14,9 +14,30 @@ let timer: ReturnType<typeof setTimeout> | undefined, loading: Promise<void> | u
 const listeners = new Set<() => void>();
 const put = (next: typeof state) => { state = next; listeners.forEach(l => l()); };
 
+const readManual = () => {
+  try {
+    const raw = localStorage.getItem("tareas3r:ajustes");
+    if (!raw) return null;
+    const s = JSON.parse(raw);
+    const amount = typeof s.mpAmount === "string" ? s.mpAmount.trim() : "";
+    const alias = typeof s.mpAlias === "string" ? s.mpAlias.trim() : "";
+    if (!amount && !alias) return null;
+    const num = Number(amount.replace(/[^0-9.-]/g, ""));
+    return {
+      state: "listo" as const,
+      amount: Number.isFinite(num) && amount ? num : 0,
+      label: alias || "saldo manual",
+      updated: new Date().toISOString(),
+      error: undefined,
+      busy: false,
+    };
+  } catch { return null; }
+};
+
 export const loadMoney = (_now = false) => (loading ??= (async () => {
   clearTimeout(timer);
-  put({ state: "sin clave", busy: false });
+  const manual = typeof window !== "undefined" ? readManual() : null;
+  put(manual ?? { state: "sin clave", busy: false });
   loading = undefined;
 })());
 
@@ -24,10 +45,10 @@ const subscribe = (l: () => void) => { listeners.add(l); return () => { listener
 export const useMoney = () => useSyncExternalStore(subscribe, () => state, () => FIRST);
 
 /** What the wallet says. Cents are left out, as the game has none. */
-export const walletText = ({ state: how, amount, busy }: typeof state) => {
+export const walletText = ({ state: how, amount, busy, label }: typeof state & { label?: string }) => {
   if (how === "sin clave" && !busy) return { amount: grouped(WALLET.amount), label: WALLET.label };
-  if (amount === undefined) return { amount: "—", label: busy ? "consultando…" : how === "preparando" ? "llega en unos minutos" : "sin conexión" };
-  return { amount: grouped(Math.trunc(amount)), label: WALLET.label };
+  if (amount === undefined) return { amount: "--", label: busy ? "consultando..." : how === "preparando" ? "llega en unos minutos" : "sin conexi?n" };
+  return { amount: grouped(Math.trunc(amount)), label: label || WALLET.label };
 };
 // 73797 → "73,797"; anything that is not a number is written as it is
 const grouped = (v: number | string) => (typeof v === "number" ? String(v).replace(/\B(?=(\d{3})+$)/g, ",") : v);

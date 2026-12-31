@@ -25,8 +25,19 @@ const subscribeResize = (cb: () => void) => {
   window.addEventListener("resize", cb);
   return () => window.removeEventListener("resize", cb);
 };
-const getScale = () => Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+const getScale = () => {
+  const w = window.innerWidth, h = window.innerHeight;
+  const mobile = w < 900 || h > w;
+  if (mobile) {
+    // En celular priorizamos que se lea y se pueda tocar: recortamos los bordes del lienzo 1920x1080.
+    return Math.max(w / 1180, h / 1080, 0.32);
+  }
+  return Math.min(w / 1920, h / 1080);
+};
 export const useStageScale = () => useSyncExternalStore(subscribeResize, getScale, () => 1);
+
+const getMobile = () => window.innerWidth < 900 || window.innerHeight > window.innerWidth;
+export const useIsMobile = () => useSyncExternalStore(subscribeResize, getMobile, () => false);
 
 export const playSfx = (src: string, volume = 0.85) => {
   const level = settings.get().sfx;
